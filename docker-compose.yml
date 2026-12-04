@@ -1,0 +1,42 @@
+services:
+  judge-worker:
+    build:
+      context: .
+      dockerfile: docker/judge.Dockerfile
+    image: c-arena-judge:latest
+    container_name: c-arena-judge-image
+    restart: "no"
+    # This image is invoked ephemerally by the judge service with:
+    # --network=none --memory=128m --cpus=0.5 --pids-limit=32 --read-only
+
+  backend:
+    build:
+      context: .
+      dockerfile: docker/backend.Dockerfile
+    container_name: c-arena-backend
+    ports:
+      - "8000:8000"
+    environment:
+      - C_ARENA_SECRET_KEY=${C_ARENA_SECRET_KEY:-change-me-in-production-use-long-random-secret}
+      - C_ARENA_DATABASE_URL=sqlite:///./data/c_arena.db
+      - C_ARENA_JUDGE_MODE=docker
+      - C_ARENA_DOCKER_IMAGE=c-arena-judge:latest
+      - C_ARENA_CORS_ORIGINS=http://localhost:5173,http://localhost:3000
+    volumes:
+      - backend_data:/app/data
+      - /var/run/docker.sock:/var/run/docker.sock
+    depends_on:
+      - judge-worker
+
+  frontend:
+    build:
+      context: .
+      dockerfile: docker/frontend.Dockerfile
+    container_name: c-arena-frontend
+    ports:
+      - "3000:80"
+    depends_on:
+      - backend
+
+volumes:
+  backend_data:
